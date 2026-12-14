@@ -4,9 +4,70 @@ import * as Slider from '@radix-ui/react-slider';
 import { getState, useStore } from '../store';
 import { Assumption, CountUp, FixtureChip, Measured, NotMeasured, VerifyButton, clock, isNum, useLocal, usd } from '../ui';
 import { Panel } from '../components';
+import { Initials, ownerShort } from '../ui';
 import { EChart, baseOption, usePalette } from '../charts';
 
 type By = 'agent' | 'team' | 'tool';
+
+function Dashboard() {
+  const t = useStore((s) => s.totals);
+  const agents = useStore((s) => s.agents);
+  const hist = useStore((s) => s.fleetHist);
+  const actions = useStore((s) => s.actions);
+  const p = usePalette();
+  const total = Object.values(t.cost).reduce((a, b) => a + b, 0);
+  const tasks = Object.values(t.tasks).reduce((a, b) => a + b, 0);
+  const denied = actions.filter((x) => x.verdict !== 'allow').length;
+  const area = useMemo(() => ({
+    ...baseOption(p),
+    xAxis: { type: 'category', data: hist.map((h) => clock(h.t)), axisLabel: { color: p.muted, interval: Math.max(0, Math.floor(hist.length / 5) - 1) }, axisLine: { lineStyle: { color: p.rule2 } }, boundaryGap: false },
+    yAxis: { type: 'value', axisLabel: { color: p.muted, formatter: (v: number) => usd(v, 3) }, splitLine: { lineStyle: { color: p.rule } } },
+    series: [{ type: 'line', data: hist.map((h) => h.total), showSymbol: false, smooth: 0.2, lineStyle: { color: p.cool, width: 2 }, areaStyle: { color: p.cool, opacity: 0.12 } }],
+    tooltip: { ...(baseOption(p).tooltip as object), trigger: 'axis', axisPointer: { type: 'line' }, valueFormatter: (v: number) => `${usd(v, 4)} per min` },
+  }), [hist, p]);
+  const tools = useMemo(() => Object.entries(t.costTool).sort((a, b) => a[1] - b[1]).slice(-8), [t]);
+  const toolBar = useMemo(() => ({
+    ...baseOption(p),
+    xAxis: { type: 'value', axisLabel: { color: p.muted, formatter: (v: number) => usd(v) }, splitLine: { lineStyle: { color: p.rule } } },
+    yAxis: { type: 'category', data: tools.map((r) => r[0]), axisLabel: { color: p.ink2, fontFamily: p.mono, fontSize: 11 }, axisLine: { lineStyle: { color: p.rule2 } }, axisTick: { show: false } },
+    series: [{ type: 'bar', data: tools.map((r) => r[1]), itemStyle: { color: p.cool, borderRadius: [0, 3, 3, 0] }, barMaxWidth: 16 }],
+    tooltip: { ...(baseOption(p).tooltip as object), valueFormatter: (v: number) => usd(v, 4) },
+  }), [tools, p]);
+  const models = useMemo(() => { const m: Record<string, number> = {}; for (const a of agents) for (const x of a.models) m[x] = (m[x] ?? 0) + 1; return Object.entries(m).sort((a, b) => b[1] - a[1]); }, [agents]);
+  const owners = useMemo(() => {
+    const m = new Map<string, { name: string; tasks: number }>();
+    for (const a of agents) { const k = a.owner.name; const e = m.get(k) ?? { name: k, tasks: 0 }; e.tasks += t.tasks[a.id] ?? 0; m.set(k, e); }
+    return [...m.values()].sort((a, b) => b.tasks - a.tasks);
+  }, [agents, t]);
+  return (
+    <div className="stack">
+      <dl className="dash-kpis">
+        <div className="dash-kpi"><dt>Measured spend</dt><dd className="measured"><CountUp value={total} format={(n) => usd(n, 3)} /></dd></div>
+        <div className="dash-kpi"><dt>Tasks done</dt><dd className="measured">{tasks}</dd></div>
+        <div className="dash-kpi"><dt>Agents on record</dt><dd className="measured">{agents.length}</dd></div>
+        <div className="dash-kpi"><dt>Calls refused</dt><dd className="measured">{denied}</dd></div>
+      </dl>
+      <div className="grid-2">
+        <Panel title="AI spend" id="ds-h" aside={<Measured />}>
+          {hist.length > 2 ? <EChart option={area} height={240} label="Fleet spend per minute over time" /> : <p className="empty">The trend fills in as fleet updates arrive.</p>}
+        </Panel>
+        <Panel title="Spend by tool" id="dt-h" aside={<Measured />}>
+          {tools.length ? <EChart option={toolBar} height={240} label="Spend by tool, highest first" /> : <p className="empty">Waiting for the stream.</p>}
+        </Panel>
+      </div>
+      <div className="grid-2">
+        <Panel title="Models allowed across the fleet" id="dm-h" aside={<span className="chip">from the registry, not spend</span>}>
+          {models.length ? <ul className="mini-list">{models.map(([m, n]) => <li key={m} className="kv-row"><span className="measured">{m}</span><span className="measured">{n} agent{n === 1 ? '' : 's'}</span></li>)}</ul> : <p className="empty">No agents loaded.</p>}
+          <p className="muted">Action events carry no model id, so spend by model is not measured.</p>
+        </Panel>
+        <Panel title="Adoption" id="da-h" aside={<Measured />}>
+          {owners.length ? <ul className="adopt">{owners.map((o) => <li key={o.name}><Initials name={o.name} size={40} /><span>{ownerShort(o.name)}</span><span className="n measured muted">{o.tasks} tasks</span></li>)}</ul> : <p className="empty">No agents loaded.</p>}
+          <p className="muted">Tasks run by the agents each person owns. A task is one allowed gateway call to a tool.</p>
+        </Panel>
+      </div>
+    </div>
+  );
+}
 
 function SpendTab() {
   const t = useStore((s) => s.totals);
@@ -155,14 +216,15 @@ function ValueLedger() {
 }
 
 export function Money({ tab }: { tab: string }) {
-  const [v, setV] = useState(tab || 'spend');
+  const [v, setV] = useState(tab || 'dashboard');
   const source = useStore((s) => s.source);
   void getState;
   return (
     <div className="money">
       <header className="page-h"><div><h1>Spend and value</h1><p className="lead">What each agent costs, what a different price list would cost, and what the work is worth.</p></div>{source === 'fixture' && <FixtureChip />}</header>
       <Tabs.Root value={v} onValueChange={(x) => { setV(x); history.replaceState(null, '', `#/money/${x}`); }} className="tabs tabs--page">
-        <Tabs.List className="tabs-l" aria-label="Spend and value"><Tabs.Trigger value="spend">Spend</Tabs.Trigger><Tabs.Trigger value="whatif">Routing what-if</Tabs.Trigger><Tabs.Trigger value="value">Value ledger</Tabs.Trigger></Tabs.List>
+        <Tabs.List className="tabs-l" aria-label="Spend and value"><Tabs.Trigger value="dashboard">Dashboard</Tabs.Trigger><Tabs.Trigger value="spend">Spend</Tabs.Trigger><Tabs.Trigger value="whatif">Routing what-if</Tabs.Trigger><Tabs.Trigger value="value">Value ledger</Tabs.Trigger></Tabs.List>
+        <Tabs.Content value="dashboard" className="tabs-c"><Dashboard /></Tabs.Content>
         <Tabs.Content value="spend" className="tabs-c"><SpendTab /></Tabs.Content>
         <Tabs.Content value="whatif" className="tabs-c"><WhatIf /></Tabs.Content>
         <Tabs.Content value="value" className="tabs-c"><ValueLedger /></Tabs.Content>
