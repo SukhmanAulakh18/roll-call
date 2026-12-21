@@ -8,6 +8,10 @@ WORKDIR /app
 # Repository contents. Zero runtime dependencies for the backend, so no npm install is needed.
 COPY . .
 
+# The runtime never runs npm (no install step), so drop the copy bundled in the base image. It carries its own
+# dependencies, which a scanner flags (cross-spawn), and removing it shrinks the image and its attack surface.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
+
 ENV NODE_ENV=production
 
 # Each service sets its own command, role and ports in docker-compose.yml.
