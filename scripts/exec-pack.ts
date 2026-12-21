@@ -16,8 +16,8 @@ const write = (name: string, body: string) => writeFileSync(join(OUT, name), bod
 const table = (head: string[], rows: string[][]) => [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...rows.map(r => `| ${r.join(' | ')} |`)].join('\n');
 const SIM = 'The fleet, tools and model responses are simulated; the controls are real code. Results are from one laptop-class machine (see impact.json environment).';
 
-// ---------------------------------------------------------------- CEO brief
-write('CEO-brief.md', `# Roll Call: executive brief
+// ---------------------------------------------------------------- business brief
+write('business-brief.md', `# Roll Call: executive brief
 
 ${stamp} ${SIM}
 
@@ -59,7 +59,7 @@ Also measured: ${V('fleet.registered')} agents registered and ${V('fleet.unregis
 | Microsoft Agent Governance Toolkit | Policy primitives | Extend: candidate policy adapter (ADR-002) |
 | Langfuse | LLM traces | Extend: model-level traces; we record decisions, not prompts |
 
-**What Roll Call adds is the control loop and the proof**: detection, graded response, a kill that is verified from outside, and receipts that show the record was not changed. These open-source projects each keep their own licence and are not affiliated with this work; the licence table is in \`CTO-brief.md\`.
+**What Roll Call adds is the control loop and the proof**: detection, graded response, a kill that is verified from outside, and receipts that show the record was not changed. These open-source projects each keep their own licence and are not affiliated with this work; the licence table is in \`technical-brief.md\`.
 
 ## 30 / 60 / 90 day pilot
 
@@ -70,7 +70,7 @@ Also measured: ${V('fleet.registered')} agents registered and ${V('fleet.unregis
 Verification: every figure here has a row in \`verification-matrix.csv\` with the command to reproduce it.
 `);
 
-// ---------------------------------------------------------------- CTO brief
+// ---------------------------------------------------------------- technical brief
 const pkg = JSON.parse(readFileSync('package.json', 'utf8')), uipkg = JSON.parse(readFileSync('ui/package.json', 'utf8'));
 const lic = (dir: string, name: string): string => { try { return JSON.parse(readFileSync(join(dir, 'node_modules', name, 'package.json'), 'utf8')).license ?? 'not stated'; } catch { return 'not installed here (check manually)'; } };
 const licRows = (p: any, dir: string, kind: string) => Object.entries({ ...(p.dependencies ?? {}), ...(p.devDependencies ?? {}) }).map(([n, v]) => [`\`${n}\``, String(v), lic(dir, n), kind]);
@@ -80,7 +80,7 @@ const licenses = table(['Package', 'Version', 'Licence (from its package.json)',
   ...Object.entries(uipkg.devDependencies ?? {}).map(([n, v]) => [`\`${n}\``, String(v), lic('ui', n), 'UI build tooling']),
 ]);
 const scn = (id: string) => I.chaos.scenarios[id];
-write('CTO-brief.md', `# Roll Call: technical brief
+write('technical-brief.md', `# Roll Call: technical brief
 
 ${stamp} ${SIM}
 
@@ -144,7 +144,7 @@ The bench ran ${V('bench.requests')} at ${V('bench.concurrency')} on a machine w
 
 ## Licences of dependencies actually used
 
-Read from the package manifests and installed packages. The backend has no runtime dependencies. Container base images and the Valkey image in \`deploy/compose\` are not listed; Valkey is planned, not used by the code (ADR-012). The open-source projects named in the CEO brief are design options and are not dependencies of this repository.
+Read from the package manifests and installed packages. The backend has no runtime dependencies. Container base images and the Valkey image in \`deploy/compose\` are not listed; Valkey is planned, not used by the code (ADR-012). The open-source projects named in the business brief are design options and are not dependencies of this repository.
 
 ${licenses}
 `);
@@ -177,7 +177,7 @@ ${table(['Theme', 'What we read it to need', 'Roll Call control', 'Test or make 
   ['Decommissioning', 'Retire cleanly; no residual access.', '`retired` state is refused at admission and by the gateway; kill revokes identity, stops the runtime and proves the agent is refused', '`make acceptance` (DoD3 kill with proof); `docs/runbooks/kill-and-verify.md`'],
 ])}
 
-Pilot output for the bank's own inventory: a mapping of \`AgentRecord\` fields to the bank's model inventory fields is a pilot task (90-day phase in the CEO brief); it has not been done.
+Pilot output for the bank's own inventory: a mapping of \`AgentRecord\` fields to the bank's model inventory fields is a pilot task (90-day phase in the business brief); it has not been done.
 `);
 
 // ---------------------------------------------------------------- threat model

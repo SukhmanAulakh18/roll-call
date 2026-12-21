@@ -62,7 +62,7 @@ The bench ran 6000 requests at concurrency 16 on a machine with 4 cores, which a
 
 ## Licences of dependencies actually used
 
-Read from the package manifests and installed packages. The backend has no runtime dependencies. Container base images and the Valkey image in `deploy/compose` are not listed; Valkey is planned, not used by the code (ADR-012). The open-source projects named in the CEO brief are design options and are not dependencies of this repository.
+Read from the package manifests and installed packages. The backend has no runtime dependencies. Container base images and the Valkey image in `deploy/compose` are not listed; Valkey is planned, not used by the code (ADR-012). The open-source projects named in the business brief are design options and are not dependencies of this repository.
 
 | Package | Version | Licence (from its package.json) | Where |
 |---|---|---|---|

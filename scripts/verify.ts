@@ -68,7 +68,7 @@ for (const c of allClaims(impact)) {
   if (m[1] !== shown(c, impact)) bad.push(`${c.claim}: matrix says ${m[1]}, impact.json says ${shown(c, impact)}`);
   if (c.path) for (const f of c.in) if (!existsSync(f) || !readFileSync(f, 'utf8').includes(shown(c, impact))) bad.push(`${f} lacks ${shown(c, impact)}`);
 }
-for (const f of ['exec-pack/CEO-brief.md', 'exec-pack/CTO-brief.md']) {
+for (const f of ['exec-pack/business-brief.md', 'exec-pack/technical-brief.md']) {
   const t = existsSync(f) ? readFileSync(f, 'utf8') : '';
   if (!t.includes(impact.generatedAt) || !t.includes(impact.gitSha)) bad.push(`${f}: timestamp or gitSha stamp does not match impact.json`);
 }

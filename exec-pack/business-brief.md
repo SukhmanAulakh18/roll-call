@@ -40,7 +40,7 @@ Also measured: 12 agents registered and 0 running without a record; detector pre
 | Microsoft Agent Governance Toolkit | Policy primitives | Extend: candidate policy adapter (ADR-002) |
 | Langfuse | LLM traces | Extend: model-level traces; we record decisions, not prompts |
 
-**What Roll Call adds is the control loop and the proof**: detection, graded response, a kill that is verified from outside, and receipts that show the record was not changed. These open-source projects each keep their own licence and are not affiliated with this work; the licence table is in `CTO-brief.md`.
+**What Roll Call adds is the control loop and the proof**: detection, graded response, a kill that is verified from outside, and receipts that show the record was not changed. These open-source projects each keep their own licence and are not affiliated with this work; the licence table is in `technical-brief.md`.
 
 ## 30 / 60 / 90 day pilot
 

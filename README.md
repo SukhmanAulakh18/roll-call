@@ -140,8 +140,8 @@ Design choices, each with its trade-offs, are recorded as [architecture decision
 | If you want to... | Start here |
 |---|---|
 | **See it work** | The [66-second demo](https://sukhmanaulakh18.github.io/roll-call/video.html), the [interactive replay](https://sukhmanaulakh18.github.io/roll-call/#/replay), or `make demo` and press **Run a drill** |
-| **Understand why it exists and what it is worth** | The [business case screen](https://sukhmanaulakh18.github.io/roll-call/#/business), the [one-page brief](exec-pack/CEO-brief.md) and the [cost model](exec-pack/cost-model.md) |
-| **Understand how it is built** | [Architecture](docs/architecture.md), the [decision records](docs/adr/README.md) and the [technical brief](exec-pack/CTO-brief.md) |
+| **Understand why it exists and what it is worth** | The [business case screen](https://sukhmanaulakh18.github.io/roll-call/#/business), the [one-page brief](exec-pack/business-brief.md) and the [cost model](exec-pack/cost-model.md) |
+| **Understand how it is built** | [Architecture](docs/architecture.md), the [decision records](docs/adr/README.md) and the [technical brief](exec-pack/technical-brief.md) |
 | **Check the evidence** | `make verify` re-checks the receipt chains, a tamper test, the schema and every figure against `impact.json`. The [verification matrix](exec-pack/verification-matrix.csv) lists the command behind each claim |
 | **See what can go wrong** | The [threat model](exec-pack/threat-model.md), [failure modes](docs/FMEA.md), [availability model](docs/availability-model.md) and [runbooks](docs/runbooks) |
 | **Use it with a real agent** | The [SDK and containment tests](docs/containment.md), and the API in [`contracts/modules.md`](contracts/modules.md) |

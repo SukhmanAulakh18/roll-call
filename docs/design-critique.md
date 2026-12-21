@@ -70,7 +70,7 @@ Fix: on the Executive lens, banner text "Invoice Reconciliation Agent was stoppe
 
 ### 9. P2: Spend and value screen undersells and has chart bugs
 Screen: `review-money.png`.
-Amounts are shown to 3 decimals ($0.124, $0.003). The bar chart x-axis repeats "$0.01 $0.01 $0.01 $0.02 $0.02" and two value labels overlap ("$0.017" over "$0.018"). The line chart says "By model: not measured yet, run make stack" while the stack is running. "Value per day" is empty for every agent ("No assumption set"). For a CEO, the most important number on this page should be "a runaway costs about $210 an hour at these prices; the controls stopped it in 2 s", and it is not on the page.
+Amounts are shown to 3 decimals ($0.124, $0.003). The bar chart x-axis repeats "$0.01 $0.01 $0.01 $0.02 $0.02" and two value labels overlap ("$0.017" over "$0.018"). The line chart says "By model: not measured yet, run make stack" while the stack is running. "Value per day" is empty for every agent ("No assumption set"). For a business sponsor, the most important number on this page should be "a runaway costs about $210 an hour at these prices; the controls stopped it in 2 s", and it is not on the page.
 Fix: fixed 2-decimal axis ticks with `minInterval`; hide value labels on bars when they collide; set default ASSUMPTION values for hours saved and hourly rate so the ledger shows something; add a "cost of one runaway hour" callout sourced from the drill.
 
 ### 10. P2: Accessibility and mobile details

@@ -12,4 +12,4 @@
 | AI and ML specifics | Model and data provenance, evaluation evidence, limits of use, drift and misuse monitoring. | `models` allow-list per agent, `evaluation` evidence, `dataSources`, `limitations`; recorded model responses in the demo. Bias, explainability and model validation are not implemented (limit). | `npm test` (model not allowed); `make acceptance` |
 | Decommissioning | Retire cleanly; no residual access. | `retired` state is refused at admission and by the gateway; kill revokes identity, stops the runtime and proves the agent is refused | `make acceptance` (DoD3 kill with proof); `docs/runbooks/kill-and-verify.md` |
 
-Pilot output for the bank's own inventory: a mapping of `AgentRecord` fields to the bank's model inventory fields is a pilot task (90-day phase in the CEO brief); it has not been done.
+Pilot output for the bank's own inventory: a mapping of `AgentRecord` fields to the bank's model inventory fields is a pilot task (90-day phase in the business brief); it has not been done.
