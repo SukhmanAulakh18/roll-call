@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startStack } from '../../../sim/stack.ts';
@@ -29,6 +29,15 @@ test('receipts: chain resumes after reopen and tamper is located', () => {
   const w = createReceiptWriter(f, 'g'); for (let i = 0; i < 4; i++) w.append({ agentId: 'a', tool: 't', argsHash: 'h', verdict: 'allow', code: 'OK', costUsd: 0 }); w.close();
   const w2 = createReceiptWriter(f, 'g'); w2.append({ agentId: 'a', tool: 't', argsHash: 'h', verdict: 'deny', code: 'X', costUsd: 0 }); w2.close();
   assert.deepEqual(verifyChain(f), { ok: true, count: 5 });
+});
+
+test('receipts: a log far larger than one read chunk resumes and verifies without loading it whole', () => {
+  const f = join(mkdtempSync(join(tmpdir(), 'rc-')), 'big.jsonl');
+  const rec = { agentId: 'a', tool: 't', argsHash: 'h', verdict: 'allow' as const, code: 'OK', costUsd: 0 };
+  const w = createReceiptWriter(f, 'g'); for (let i = 0; i < 3000; i++) w.append(rec); w.close();   // ~600 KB, about ten 64 KiB chunks
+  appendFileSync(f, '\n\n');                                                                       // trailing blank lines must not break resume
+  const w2 = createReceiptWriter(f, 'g'); assert.equal(w2.append(rec).seq, 3000); w2.close();
+  assert.deepEqual(verifyChain(f), { ok: true, count: 3001 });
 });
 
 test('gateway: allow masks results, scope/model/identity denies, receipts verify', async () => {
