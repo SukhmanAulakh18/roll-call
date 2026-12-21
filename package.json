@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "devDependencies": {
-    "@types/node": "22.19.1",
+    "@types/node": "26.6.12",
     "qrcode": "1.5.4",
     "typescript": "5.9.3"
   }
