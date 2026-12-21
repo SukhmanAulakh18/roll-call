@@ -1,9 +1,15 @@
 # Single-container web deploy: whole Roll Call stack in one process, UI served by control on $PORT.
 FROM node:22-alpine AS ui
+# The UI type-checks against code in services/ (admission and lifecycle rules shared with the fixture simulator),
+# and that code needs the Node type definitions from the root package. Both must be present for `npm run build`.
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
 WORKDIR /app/ui
 COPY ui/package.json ui/package-lock.json ./
 RUN npm ci
 COPY contracts /app/contracts
+COPY services /app/services
 COPY ui ./
 RUN npm run build
 
