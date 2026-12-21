@@ -1,0 +1,15 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: What you expected and what you saw }
+    validations: { required: true }
+  - type: textarea
+    id: repro
+    attributes: { label: Steps to reproduce, description: Commands or clicks, starting from a clean checkout }
+    validations: { required: true }
+  - type: input
+    id: env
+    attributes: { label: Environment, description: "OS, Node version, and whether you used `make demo`, Docker or Codespaces" }

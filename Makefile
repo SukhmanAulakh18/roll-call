@@ -1,6 +1,6 @@
 # Roll Call — every claim has a target. Offline by default.
 NODE ?= node
-.PHONY: help test acceptance typecheck demo stack drill drill-release bench chaos exec-pack verify ui replay compose-up compose-down observe observe-otel slo slo-test k6 kind-up admission-demo clean print video tour
+.PHONY: readme screenshots help test acceptance typecheck demo stack drill drill-release bench chaos exec-pack verify ui replay compose-up compose-down observe observe-otel slo slo-test k6 kind-up admission-demo clean print video tour
 
 help: ## list targets
 	@grep -E '^[a-z0-9-]+:.*##' Makefile | sed 's/:.*##/ —/'
@@ -30,6 +30,10 @@ chaos: ## 5 game days: control stop, issuer down, gateway loss, bad bundle, even
 	$(NODE) scripts/chaos.ts
 exec-pack: ## render exec-pack/ from impact.json (no hand-typed numbers)
 	$(NODE) scripts/exec-pack.ts
+readme: ## regenerate the README headline numbers from impact.json
+	$(NODE) scripts/readme-numbers.ts
+screenshots: ## capture README screenshots (light and dark) from a running `make demo`
+	node scripts/screenshots.cjs
 verify: exec-pack ## chain verify, tamper test, every verification-matrix command, schema, forbidden strings
 	$(NODE) scripts/verify.ts
 
