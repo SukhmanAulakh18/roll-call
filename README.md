@@ -13,12 +13,12 @@
 [![Live replay](https://img.shields.io/badge/live%20replay-open-2f5d8a)](https://sukhmanaulakh18.github.io/roll-call/#/replay)
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/SukhmanAulakh18/roll-call?quickstart=1)
 
-[Why](#why-roll-call) · [Results](#results) · [Tour](#product-tour) · [How it works](#how-it-works) · [Quickstart](#quickstart) · [For executives](#for-executives) · [For engineers](#for-engineers) · [Honest limits](#honest-limits)
+[Why](#why-roll-call) · [Results](#results) · [Tour](#product-tour) · [How it works](#how-it-works) · [Quickstart](#quickstart) · [Go deeper](#go-deeper) · [Honest limits](#honest-limits)
 
 <a href="https://sukhmanaulakh18.github.io/roll-call/video.html">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/control-room-dark.png">
-  <img alt="The Roll Call control room: three answers for an executive (the risk, the impact, whether the business is protected) and a timeline from detection to proof" src="docs/assets/screenshots/control-room-light.png" width="920">
+  <img alt="The Roll Call control room: three answers (the risk, the impact, whether the business is protected) and a timeline from detection to proof" src="docs/assets/screenshots/control-room-light.png" width="920">
 </picture>
 </a>
 
@@ -61,7 +61,7 @@ How to read these figures, and what they do not claim, is under [How to read the
 
 Screenshots are from a live run of the simulated fleet. They follow your light or dark theme.
 
-**Control room.** Three executive answers, a timeline from detection to proof, and the live pipeline every call passes through.
+**Control room.** Three plain-language answers, a timeline from detection to proof, and the live pipeline every call passes through.
 
 **Agent workspace.** One agent on one page: its state, spend rate, recent decisions, and a read-only view of the models, instructions, tools and limits it runs under. Stop it from here.
 
@@ -135,25 +135,17 @@ sequenceDiagram
 
 Design choices, each with its trade-offs, are recorded as [architecture decision records](docs/adr/README.md). The full C4 views are in [docs/architecture.md](docs/architecture.md).
 
-## For executives
+## Go deeper
 
-| You want | Read |
+| If you want to... | Start here |
 |---|---|
-| The one-page case | [CEO brief](exec-pack/CEO-brief.md) and the [business case screen](https://sukhmanaulakh18.github.io/roll-call/#/business) |
-| What it costs and returns | [Cost model](exec-pack/cost-model.md) |
-| How it maps to model-risk expectations | [E-23 mapping](exec-pack/e23-mapping.md) (an interpretation, not compliance advice) |
-| The risks we found in our own design | [Threat model](exec-pack/threat-model.md) and [FMEA](exec-pack/FMEA.md) |
-| A talk track | [90-second demo script](docs/demo-90s.md) and [pitch](docs/pitch.md) |
-
-## For engineers
-
-| You want | Read |
-|---|---|
-| The design and its limits | [CTO brief](exec-pack/CTO-brief.md), [architecture](docs/architecture.md), [ADRs](docs/adr/README.md) |
-| The API | [`contracts/modules.md`](contracts/modules.md) and [`contracts/types.ts`](contracts/types.ts) |
-| Reliability evidence | [Availability model](docs/availability-model.md), [latency budget](docs/latency-budget.md), [SLOs](docs/slo.md), [runbooks](docs/runbooks) |
-| Containing a real external agent | [SDK and containment tests](docs/containment.md) |
-| Proof that every number is real | `make verify` re-checks the chains, a tamper test, the schema and every figure against `impact.json` |
+| **See it work** | The [66-second demo](https://sukhmanaulakh18.github.io/roll-call/video.html), the [interactive replay](https://sukhmanaulakh18.github.io/roll-call/#/replay), or `make demo` and press **Run a drill** |
+| **Understand why it exists and what it is worth** | The [business case screen](https://sukhmanaulakh18.github.io/roll-call/#/business), the [one-page brief](exec-pack/CEO-brief.md) and the [cost model](exec-pack/cost-model.md) |
+| **Understand how it is built** | [Architecture](docs/architecture.md), the [decision records](docs/adr/README.md) and the [technical brief](exec-pack/CTO-brief.md) |
+| **Check the evidence** | `make verify` re-checks the receipt chains, a tamper test, the schema and every figure against `impact.json`. The [verification matrix](exec-pack/verification-matrix.csv) lists the command behind each claim |
+| **See what can go wrong** | The [threat model](exec-pack/threat-model.md), [failure modes](docs/FMEA.md), [availability model](docs/availability-model.md) and [runbooks](docs/runbooks) |
+| **Use it with a real agent** | The [SDK and containment tests](docs/containment.md), and the API in [`contracts/modules.md`](contracts/modules.md) |
+| **Map it to a framework** | The [E-23 mapping](exec-pack/e23-mapping.md), which is an interpretation and not compliance advice |
 
 ## Positioning
 
