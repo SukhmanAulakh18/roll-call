@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import './live.css';
 import './v8.css';
+import './workspace.css';
 import { App } from './App';
 import { ErrorBoundary } from './ErrorBoundary';
 

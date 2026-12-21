@@ -16,6 +16,7 @@ const Drill = lazy(() => import('./screens/Drill').then((m) => ({ default: m.Dri
 const Admission = lazy(() => import('./screens/Admission').then((m) => ({ default: m.Admission })));
 const Money = lazy(() => import('./screens/Money'));
 const Engineering = lazy(() => import('./screens/Engineering').then((m) => ({ default: m.Engineering })));
+const Workspace = lazy(() => import('./screens/Workspace'));
 const Registry = lazy(() => import('./screens/Registry').then((m) => ({ default: m.Registry })));
 const Story = lazy(() => import('./screens/Story').then((m) => ({ default: m.Story })));
 const Business = lazy(() => import('./screens/Business'));
@@ -23,11 +24,11 @@ const Replay = lazy(() => import('./screens/Replay').then((m) => ({ default: m.R
 
 export type Lens = 'exec' | 'ops' | 'eng';
 const LENSES: { id: Lens; label: string }[] = [{ id: 'exec', label: 'Executive' }, { id: 'ops', label: 'Operations' }, { id: 'eng', label: 'Engineering' }];
-const NAV = { fleet: ['control', 'Control room'], drill: ['drill', 'Drill'], admission: ['admission', 'Admission'], money: ['money', 'Spend and value'], eng: ['engineering', 'Engineering'], registry: ['registry', 'Registry'], replay: ['replay', 'Replay'], biz: ['business', 'Business case'] } as const;
+const NAV = { fleet: ['control', 'Control room'], drill: ['drill', 'Drill'], admission: ['admission', 'Admission'], money: ['money', 'Spend and value'], eng: ['engineering', 'Engineering'], registry: ['registry', 'Registry'], workspace: ['workspace', 'Agent workspace'], replay: ['replay', 'Replay'], biz: ['business', 'Business case'] } as const;
 const ORDER: Record<Lens, (keyof typeof NAV)[]> = {
-  exec: ['fleet', 'money', 'drill', 'admission', 'registry', 'eng', 'replay', 'biz'],
-  ops: ['fleet', 'drill', 'admission', 'registry', 'money', 'eng', 'replay', 'biz'],
-  eng: ['fleet', 'eng', 'drill', 'admission', 'registry', 'money', 'replay', 'biz'],
+  exec: ['fleet', 'money', 'drill', 'admission', 'registry', 'workspace', 'eng', 'replay', 'biz'],
+  ops: ['fleet', 'drill', 'admission', 'registry', 'workspace', 'money', 'eng', 'replay', 'biz'],
+  eng: ['fleet', 'eng', 'drill', 'admission', 'registry', 'workspace', 'money', 'replay', 'biz'],
 };
 
 const useRoute = () => {
@@ -64,7 +65,7 @@ export function App() {
 
   const selected = r0 === 'agent' ? r1 ?? null : null;
   const page = r0 === 'drill' ? <Drill /> : r0 === 'admission' ? <Admission /> : r0 === 'money' || r0 === 'spend' || r0 === 'value' ? <Money tab={r0 === 'money' ? r1 : r0 === 'spend' ? 'spend' : 'value'} />
-    : r0 === 'engineering' ? <Engineering /> : r0 === 'registry' ? <Registry /> : r0 === 'business' ? <Business /> : isReplay ? <Replay /> : r0 === 'control' || r0 === 'agent' ? <Fleet selected={selected} /> : <Story />;
+    : r0 === 'engineering' ? <Engineering /> : r0 === 'registry' ? <Registry /> : r0 === 'workspace' ? <Workspace id={r1} /> : r0 === 'business' ? <Business /> : isReplay ? <Replay /> : r0 === 'control' || r0 === 'agent' ? <Fleet selected={selected} /> : <Story />;
   const recorded = REPLAY_ONLY || source === 'recorded';
   const status = source === 'recorded' ? 'Recorded run, looping' : source === 'replay' ? 'Replay, recorded' : source === 'fixture' ? 'Fixture simulator' : connected ? 'Live stream connected' : 'Stream not connected';
 
