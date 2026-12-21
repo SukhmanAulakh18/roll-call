@@ -1,19 +1,159 @@
+<div align="center">
+
 # Roll Call
 
-Roll Call is a control room for a fleet of AI agents, with real governance controls behind it. It answers four questions about every agent:
+### Know every AI agent you run. Stop the one that goes wrong. Prove it stopped.
 
-1. **What is running?** Each agent has an inventory record with an owner, purpose, risk rating, scopes, budgets and evaluation evidence. Unregistered workloads are refused at admission.
-2. **What is it doing and spending?** Every call goes through a gateway that records the decision and the cost.
-3. **Is each action allowed, and is there a record?** Scope, budget, throttle and policy are checked on every call. Each decision is written to a hash-chained receipt that anyone can verify.
-4. **Can we stop it, and can we prove it stopped?** A kill revokes the identity, stops the runtime and then runs an independent probe that replays the agent's last action and must see it denied.
+**The control room and governance layer for a fleet of AI agents: inventory, per-call policy, spend limits, graded response, and a kill that is verified from the outside.**
 
-The agents, tools and model responses are simulated. The controls are not. The gateway, registry, admission, budgets, detector, kill path and receipts are the code that a fault actually hits.
+[![CI](https://github.com/SukhmanAulakh18/roll-call/actions/workflows/ci.yml/badge.svg)](https://github.com/SukhmanAulakh18/roll-call/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+![Node 22](https://img.shields.io/badge/node-22-339933?logo=node.js&logoColor=white)
+![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+[![Live replay](https://img.shields.io/badge/live%20replay-open-2f5d8a)](https://sukhmanaulakh18.github.io/roll-call/#/replay)
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/SukhmanAulakh18/roll-call?quickstart=1)
 
-## Watch it (66 s)
+[Why](#why-roll-call) · [Results](#results) · [Tour](#product-tour) · [How it works](#how-it-works) · [Quickstart](#quickstart) · [For executives](#for-executives) · [For engineers](#for-engineers) · [Honest limits](#honest-limits)
 
-[![Roll Call demo: a runaway agent is detected, throttled, paged, killed and proven stopped](docs/media/roll-call-poster.png)](https://sukhmanaulakh18.github.io/roll-call/video.html)
+<a href="https://sukhmanaulakh18.github.io/roll-call/video.html">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/control-room-dark.png">
+  <img alt="The Roll Call control room: three answers for an executive (the risk, the impact, whether the business is protected) and a timeline from detection to proof" src="docs/assets/screenshots/control-room-light.png" width="920">
+</picture>
+</a>
 
-Recorded from a real run with `make video`. [Play the video](https://sukhmanaulakh18.github.io/roll-call/video.html) · [interactive replay](https://sukhmanaulakh18.github.io/roll-call/#/replay) · [mp4](docs/media/roll-call-demo.mp4) · [full 3:45 walkthrough of the live app](docs/media/roll-call-tour.mp4)
+[Watch the 66-second demo](https://sukhmanaulakh18.github.io/roll-call/video.html) · [Interactive replay](https://sukhmanaulakh18.github.io/roll-call/#/replay) · [Full 3:45 walkthrough](docs/media/roll-call-tour.mp4)
+
+</div>
+
+> [!IMPORTANT]
+> **The agents, tools and model responses are simulated. The controls are not.** The gateway, registry, admission, budgets, detector, kill path and receipts are the code a fault actually hits. Every number below comes from a recorded run, not from a slide.
+
+## Why Roll Call
+
+AI agents now call tools, spend money and talk to other agents without a person in the loop. Most teams can answer none of four basic questions about them.
+
+| Question | What Roll Call does |
+|---|---|
+| **What is running?** | Every agent has an inventory record: owner, purpose, risk rating, scopes, budgets and evaluation evidence. Unregistered workloads are refused at admission. |
+| **What is it doing and spending?** | Every call goes through a gateway that records the decision and the cost. Spend is attributed to an agent, a team and a tool. |
+| **Is each action allowed, and is there a record?** | Scope, budget, throttle and policy are checked on every call. Each decision is written to a hash-chained receipt that anyone can verify. |
+| **Can we stop it, and can we prove it stopped?** | A kill revokes the identity, stops the runtime, then runs an independent probe that replays the agent's last action and must see it denied. |
+
+## Results
+
+<!-- numbers:start -->
+| Measure | Result | Context |
+|---|---|---|
+| Time to stop a runaway agent (p95) | 2227 ms | Fault start to a denied probe, including a simulated owner acknowledgement |
+| Automatic part: detect, throttle, page (p95) | 752 ms | No human in the loop |
+| Spend kept out per runaway drill | $0.66 | Mean over 20 governed and ungoverned pairs |
+| Detector precision / recall | 1.00 / 1.00 | 0 false alarms, 0 misses, n = 3 per case |
+| Bad releases rolled back automatically | 8 of 8 | 0 false rollbacks of good releases |
+| Gateway decision overhead (p99) | -1.11 ms | Governed minus ungoverned end-to-end p99. A negative value means the difference is inside run-to-run noise. Loopback, no TLS, one machine |
+
+Generated by `make readme` from `impact.json` (run 2026-11-20T03:22:41.751Z, commit 2841e9a). Not hand-typed.
+<!-- numbers:end -->
+
+How to read these figures, and what they do not claim, is under [How to read the numbers](#how-to-read-the-numbers).
+
+## Product tour
+
+Screenshots are from a live run of the simulated fleet. They follow your light or dark theme.
+
+**Control room.** Three executive answers, a timeline from detection to proof, and the live pipeline every call passes through.
+
+**Agent workspace.** One agent on one page: its state, spend rate, recent decisions, and a read-only view of the models, instructions, tools and limits it runs under. Stop it from here.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/workspace-dark.png">
+  <img alt="Agent workspace for the Invoice Reconciliation Agent: agents grouped by team on the left, live state and recent decisions in the centre, models, instructions and tools on the right" src="docs/assets/screenshots/workspace-light.png" width="920">
+</picture>
+
+**Spend and value.** What the fleet costs, over time and by tool, who owns the work, and which models each agent is allowed to use.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/spend-dark.png">
+  <img alt="Spend dashboard with headline figures, spend over time, spend by tool, allowed models and adoption by owner" src="docs/assets/screenshots/spend-light.png" width="920">
+</picture>
+
+**Registry and admission.** Every agent on record with its evaluation status, and a gate that refuses anything unregistered.
+
+<table>
+<tr>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/registry-dark.png"><img alt="Registry table of every agent with owner, risk, lifecycle and evaluation" src="docs/assets/screenshots/registry-light.png"></picture></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/admission-dark.png"><img alt="Admission screen rejecting a workload that has no agent record" src="docs/assets/screenshots/admission-light.png"></picture></td>
+</tr>
+</table>
+
+## How it works
+
+Every call an agent makes passes through one gateway. The control plane holds the registry, issues identities, publishes the policy bundle and runs the detector. The data plane stays up if the control plane stops: low-risk calls continue, and high-risk tools fail closed when the bundle goes stale.
+
+```mermaid
+flowchart LR
+    agent["Agent<br/>(simulated)"] -->|every call| gw
+    subgraph dp["Data plane"]
+        gw["Gateway<br/>identity, scope, budget,<br/>throttle, policy, masking"] --> tools["Tools<br/>(mock services)"]
+        gw --> rcpt[("Hash-chained<br/>receipts")]
+    end
+    subgraph cp["Control plane"]
+        reg["Registry and<br/>admission"] --> bundle["Policy bundle"]
+        det["Deterministic<br/>detector"] --> resp["Graded response"]
+        kill["Kill and<br/>independent proof"]
+    end
+    bundle -.->|published to the gateway| gw
+    gw -.->|action events| det
+    resp -->|soft throttle, hard throttle and page| gw
+    resp --> kill
+    kill -->|revoke identity, stop runtime| agent
+    kill -->|replay last action| gw
+    owner["Agent owner"] <-.->|paged, approves kill| resp
+    ui["Control room UI"] --- cp
+```
+
+### A runaway, from fault to proof
+
+```mermaid
+sequenceDiagram
+    participant A as Agent
+    participant G as Gateway
+    participant D as Detector
+    participant O as Owner
+    participant K as Kill path
+    A->>G: same refund requested again and again
+    G->>D: action events
+    D->>G: soft throttle, then hard throttle
+    D->>O: page (simulated)
+    O->>K: acknowledge, approve kill
+    K->>G: revoke identity
+    K->>A: stop runtime
+    K->>G: probe, replay the agent's last action
+    G-->>K: DENY (REVOKED), signed receipt
+    Note over K: Proven only when the probe is denied.<br/>Otherwise the incident is marked kill_unconfirmed.
+```
+
+Design choices, each with its trade-offs, are recorded as [architecture decision records](docs/adr/README.md). The full C4 views are in [docs/architecture.md](docs/architecture.md).
+
+## For executives
+
+| You want | Read |
+|---|---|
+| The one-page case | [CEO brief](exec-pack/CEO-brief.md) and the [business case screen](https://sukhmanaulakh18.github.io/roll-call/#/business) |
+| What it costs and returns | [Cost model](exec-pack/cost-model.md) |
+| How it maps to model-risk expectations | [E-23 mapping](exec-pack/e23-mapping.md) (an interpretation, not compliance advice) |
+| The risks we found in our own design | [Threat model](exec-pack/threat-model.md) and [FMEA](exec-pack/FMEA.md) |
+| A talk track | [90-second demo script](docs/demo-90s.md) and [pitch](docs/pitch.md) |
+
+## For engineers
+
+| You want | Read |
+|---|---|
+| The design and its limits | [CTO brief](exec-pack/CTO-brief.md), [architecture](docs/architecture.md), [ADRs](docs/adr/README.md) |
+| The API | [`contracts/modules.md`](contracts/modules.md) and [`contracts/types.ts`](contracts/types.ts) |
+| Reliability evidence | [Availability model](docs/availability-model.md), [latency budget](docs/latency-budget.md), [SLOs](docs/slo.md), [runbooks](docs/runbooks) |
+| Containing a real external agent | [SDK and containment tests](docs/containment.md) |
+| Proof that every number is real | `make verify` re-checks the chains, a tamper test, the schema and every figure against `impact.json` |
 
 ## Positioning
 
@@ -129,7 +269,7 @@ Start with `docs/architecture.md`, then `docs/adr/README.md`.
 
 | Component | Licence | Verified (date and source) |
 |---|---|---|
-| Roll Call code | TBD | TBD |
+| Roll Call code | Apache-2.0 | [`LICENSE`](LICENSE) in this repo |
 | Valkey | TBD (verify, ADR-012) | TBD |
 | OpenTofu | TBD (verify, ADR-012) | TBD |
 | agentgateway | TBD | TBD |
