@@ -1,4 +1,4 @@
-import { appendFileSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readSync, statSync, truncateSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Receipt } from '../../../contracts/types.ts';
 import { canonicalJSON, sha256 } from '../../lib/hash.ts';
@@ -38,6 +38,28 @@ function lastLine(file: string): string | undefined {
   } finally { closeSync(fd); }
 }
 
+/** A crash or full disk mid-append can leave a last line with no newline. Keep a whole record; move a partial one aside so the chain resumes. */
+function repairTail(file: string): void {
+  const fd = openSync(file, 'r');
+  let size: number, tail = Buffer.alloc(0);
+  try {
+    size = fstatSync(fd).size;
+    for (let end = size; end > 0 && !tail.includes(10);) {
+      const len = Math.min(CHUNK, end), buf = Buffer.allocUnsafe(len);
+      end -= len; readSync(fd, buf, 0, len, end);
+      tail = Buffer.concat([buf, tail]);
+    }
+  } finally { closeSync(fd); }
+  tail = tail.subarray(tail.lastIndexOf(10) + 1);
+  if (!tail.length) return;
+  try { JSON.parse(tail.toString('utf8')); appendFileSync(file, '\n'); }
+  catch {
+    appendFileSync(`${file}.torn`, Buffer.concat([tail, Buffer.from('\n')]));
+    truncateSync(file, size - tail.length);
+    console.error(`receipts: moved a partial last record from ${file} to ${file}.torn`);
+  }
+}
+
 const hashOf = (prevHash: string, r: Omit<Receipt, 'hash'>): string => sha256(prevHash + canonicalJSON(r));
 
 /** Hash-chained JSONL, one chain per gateway. Writes are group-committed every `flushMs`; close() flushes. */
@@ -45,11 +67,21 @@ export function createReceiptWriter(file: string, gatewayId: string, flushMs = 2
   mkdirSync(dirname(file), { recursive: true });
   let seq = 0, prev = 'GENESIS';
   if (existsSync(file)) { // resume an existing chain
+    repairTail(file);
     const line = lastLine(file);
     if (line) { const last = JSON.parse(line) as Receipt; seq = last.seq + 1; prev = last.hash; }
   }
   let buf: string[] = [];
-  const flush = () => { if (buf.length) { const s = buf.join(''); buf = []; appendFileSync(file, s); } };
+  // On a failed write the records stay buffered for the next flush, and any partial write is cut off so the retry cannot duplicate it.
+  const flush = () => {
+    if (!buf.length) return;
+    let size: number | undefined;
+    try { size = existsSync(file) ? statSync(file).size : 0; appendFileSync(file, buf.join('')); buf = []; }
+    catch (e) {
+      console.error('receipts: write failed, will retry', e);
+      try { if (size !== undefined && existsSync(file)) truncateSync(file, size); } catch { /* the next start repairs the tail */ }
+    }
+  };
   const timer = setInterval(flush, flushMs); timer.unref();
   return {
     append(f: Pick<Receipt, 'agentId' | 'tool' | 'argsHash' | 'verdict' | 'code' | 'costUsd'>, ts = Date.now()): { seq: number; id: string } {

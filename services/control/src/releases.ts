@@ -1,5 +1,6 @@
 import type { AgentRecord, GateCheck, IncidentEvent, IncidentStage, LifecycleState, PolicyBundle, PromotionEvidence, PromotionResult, Release, StreamMessage } from '../../../contracts/types.ts';
 import { sleep } from '../../lib/http.ts';
+import { attributed } from './detector.ts';
 import { POLICY, evaluatePromotion, statsOf } from './lifecycle.ts';
 import type { Engine } from './engine.ts';
 import type { Registry } from './registry.ts';
@@ -33,10 +34,11 @@ export function createReleases(d: ReleaseDeps) {
   function evidence(agentId: string, to: LifecycleState, rel?: Release): PromotionEvidence {
     const now = d.clock(), imp = d.impact();
     const t = imp?.drill?.timeToContainMs, det = imp?.detector;
-    const own = (from: number, until: number) => statsOf(d.engine.eventsBetween(from, until, agentId));
+    const stats = (from: number, until: number, id: string) => statsOf(d.engine.eventsBetween(from, until, id).filter(attributed)); // spoofed calls must not fail a canary or spend the error budget
+    const own = (from: number, until: number) => stats(from, until, agentId);
     const w = POLICY.canaryWindowMs;
     const canary: PromotionEvidence['canary'] = rel
-      ? { candidate: statsOf(d.engine.eventsBetween(rel.startedAt, now, rel.variantId)), baseline: own(rel.startedAt, now) }
+      ? { candidate: stats(rel.startedAt, now, rel.variantId), baseline: own(rel.startedAt, now) }
       : to === 'production' ? { candidate: own(now - w, now), baseline: own(now - 2 * w, now - w) } : null; // no release: the agent's last window against the one before it
     const b = own(0, now);
     return {

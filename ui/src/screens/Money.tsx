@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import * as Slider from '@radix-ui/react-slider';
 import { getState, useStore } from '../store';
@@ -13,11 +13,10 @@ function Dashboard() {
   const t = useStore((s) => s.totals);
   const agents = useStore((s) => s.agents);
   const hist = useStore((s) => s.fleetHist);
-  const actions = useStore((s) => s.actions);
   const p = usePalette();
   const total = Object.values(t.cost).reduce((a, b) => a + b, 0);
   const tasks = Object.values(t.tasks).reduce((a, b) => a + b, 0);
-  const denied = actions.filter((x) => x.verdict !== 'allow').length;
+  const denied = Object.values(t.denied).reduce((a, b) => a + b, 0);
   const area = useMemo(() => ({
     ...baseOption(p),
     xAxis: { type: 'category', data: hist.map((h) => clock(h.t)), axisLabel: { color: p.muted, interval: Math.max(0, Math.floor(hist.length / 5) - 1) }, axisLine: { lineStyle: { color: p.rule2 } }, boundaryGap: false },
@@ -41,18 +40,18 @@ function Dashboard() {
   }, [agents, t]);
   return (
     <div className="stack">
-      <dl className="dash-kpis">
+      <dl className="dash-kpis" data-tour="dashboard">
         <div className="dash-kpi"><dt>Measured spend</dt><dd className="measured"><CountUp value={total} format={(n) => usd(n, 3)} /></dd></div>
         <div className="dash-kpi"><dt>Tasks done</dt><dd className="measured">{tasks}</dd></div>
         <div className="dash-kpi"><dt>Agents on record</dt><dd className="measured">{agents.length}</dd></div>
         <div className="dash-kpi"><dt>Calls refused</dt><dd className="measured">{denied}</dd></div>
       </dl>
       <div className="grid-2">
-        <Panel title="AI spend" id="ds-h" aside={<Measured />}>
+        <Panel title="Spend per minute" id="ds-h" aside={<Measured />}>
           {hist.length > 2 ? <EChart option={area} height={240} label="Fleet spend per minute over time" /> : <p className="empty">The trend fills in as fleet updates arrive.</p>}
         </Panel>
-        <Panel title="Spend by tool" id="dt-h" aside={<Measured />}>
-          {tools.length ? <EChart option={toolBar} height={240} label="Spend by tool, highest first" /> : <p className="empty">Waiting for the stream.</p>}
+        <Panel title="Top 8 tools by spend" id="dt-h" aside={<Measured />}>
+          {tools.length ? <EChart option={toolBar} height={240} label="Top 8 tools by spend, highest first" /> : <p className="empty">Waiting for the stream.</p>}
         </Panel>
       </div>
       <div className="grid-2">
@@ -61,7 +60,7 @@ function Dashboard() {
           <p className="muted">Action events carry no model id, so spend by model is not measured.</p>
         </Panel>
         <Panel title="Adoption" id="da-h" aside={<Measured />}>
-          {owners.length ? <ul className="adopt">{owners.map((o) => <li key={o.name}><Initials name={o.name} size={40} /><span>{ownerShort(o.name)}</span><span className="n measured muted">{o.tasks} tasks</span></li>)}</ul> : <p className="empty">No agents loaded.</p>}
+          {owners.length ? <ul className="adopt">{owners.map((o) => <li key={o.name}><Initials name={o.name} size={40} /><span>{ownerShort(o.name)}</span><span className="n measured muted">{o.tasks} task{o.tasks === 1 ? '' : 's'}</span></li>)}</ul> : <p className="empty">No agents loaded.</p>}
           <p className="muted">Tasks run by the agents each person owns. A task is one allowed gateway call to a tool.</p>
         </Panel>
       </div>
@@ -216,13 +215,13 @@ function ValueLedger() {
 }
 
 export function Money({ tab }: { tab: string }) {
-  const [v, setV] = useState(tab || 'dashboard');
+  const v = ['dashboard', 'spend', 'whatif', 'value'].includes(tab) ? tab : 'dashboard'; // the address is the only source of the open tab
   const source = useStore((s) => s.source);
   void getState;
   return (
     <div className="money">
       <header className="page-h"><div><h1>Spend and value</h1><p className="lead">What each agent costs, what a different price list would cost, and what the work is worth.</p></div>{source === 'fixture' && <FixtureChip />}</header>
-      <Tabs.Root value={v} onValueChange={(x) => { setV(x); history.replaceState(null, '', `#/money/${x}`); }} className="tabs tabs--page">
+      <Tabs.Root value={v} onValueChange={(x) => location.replace(`#/money/${x}`)} className="tabs tabs--page">
         <Tabs.List className="tabs-l" aria-label="Spend and value"><Tabs.Trigger value="dashboard">Dashboard</Tabs.Trigger><Tabs.Trigger value="spend">Spend</Tabs.Trigger><Tabs.Trigger value="whatif">Routing what-if</Tabs.Trigger><Tabs.Trigger value="value">Value ledger</Tabs.Trigger></Tabs.List>
         <Tabs.Content value="dashboard" className="tabs-c"><Dashboard /></Tabs.Content>
         <Tabs.Content value="spend" className="tabs-c"><SpendTab /></Tabs.Content>

@@ -1,7 +1,7 @@
 import type { ActionEvent, FleetSummary, IncidentEvent, IncidentStage, StreamMessage, Verdict } from '../../../contracts/types.ts';
 import { PROBE_ARGS_HASH } from '../../lib/hash.ts';
 import { sleep } from '../../lib/http.ts';
-import { createDetector } from './detector.ts';
+import { attributed, createDetector } from './detector.ts';
 import type { Detector, Finding } from './detector.ts';
 import type { Registry } from './registry.ts';
 import type { FleetControl } from './runtime.ts';
@@ -30,6 +30,9 @@ async function probe(gw: string, token: string, agentId: string, tool: string, t
   return { verdict: b.verdict, code: b.code, receiptId: b.receiptId };
 }
 
+const wellFormed = (e: ActionEvent): boolean =>
+  !!e && typeof e === 'object' && [e.ts, e.costUsd, e.latencyMs].every(n => Number.isFinite(n)) && [e.agentId, e.tool, e.argsHash, e.verdict, e.code].every(s => typeof s === 'string');
+
 /** Simulated owner auto-acknowledgement delay. Part of every measured time-to-contain. */
 export const DEFAULT_ACK_MS = 1000;
 
@@ -49,11 +52,15 @@ export function createEngine(d: EngineDeps) {
     return ev;
   };
 
-  function ingest(events: ActionEvent[]): void {
+  /** Malformed entries are skipped, not rejected: a gateway requeues a rejected batch, so one bad event would block the rest. Returns the number kept. */
+  function ingest(events: ActionEvent[]): number {
+    let kept = 0;
     for (const e of events) {
-      ledger.push(e); detector.observe(e); d.publish({ type: 'action', data: e });
+      if (!wellFormed(e)) continue;
+      ledger.push(e); detector.observe(e); d.publish({ type: 'action', data: e }); kept++;
     }
     if (ledger.length > 150_000) ledger = ledger.slice(-100_000);
+    return kept;
   }
 
   const describe = (f: Finding): string => {
@@ -125,7 +132,7 @@ export function createEngine(d: EngineDeps) {
     const incident = inc;
     incident.killP = (async () => {
       const now = d.clock();
-      const last = [...ledger].reverse().find(e => e.agentId === agentId && e.governed && e.argsHash !== PROBE_ARGS_HASH);
+      const last = [...ledger].reverse().find(e => e.agentId === agentId && e.governed && attributed(e) && e.argsHash !== PROBE_ARGS_HASH);
       const tool = last?.tool ?? d.registry.get(agentId)?.scopes.tools[0] ?? 'ledger.read';
       const t = d.lastToken(agentId);
       const fresh = !(t && t.expiresAt - now > 3000);

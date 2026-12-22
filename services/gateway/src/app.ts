@@ -23,6 +23,8 @@ export interface Gateway {
   direct(req: ActRequest): Promise<{ status: number; body: ActResponse }>;
 }
 
+const MAX_NAME = 128;
+const BAD_REQUEST = `agentId and tool required; names must be strings of at most ${MAX_NAME} characters`;
 const hr = () => Number(process.hrtime.bigint()) / 1e6; // ms, sub-ms resolution
 const ACCT = /\b\d{9,19}\b/g;
 const maskStr = (s: string) => s.replace(ACCT, m => '*'.repeat(m.length - 4) + m.slice(-4));
@@ -60,6 +62,12 @@ export async function startGateway(opts: GatewayOpts): Promise<Gateway> {
   const hist = new Array(BUCKETS.length + 1).fill(0); let histSum = 0, histCount = 0, dropped = 0, spendTotal = 0, bundlesRejected = 0, receiptsTotal = 0;
   const byAgent = new Map<string, number>(); // key agent|verdict; agent is the authenticated id or 'unauthenticated' so callers cannot inflate cardinality
   const observe = (ms: number) => { const s = ms / 1000; let i = 0; while (i < BUCKETS.length && s > BUCKETS[i]) i++; hist[i]++; histSum += s; histCount++; };
+
+  function addTask(req: ActRequest, key: string, usd: number): void {
+    if (!req.taskId) return;
+    tasks.set(key, (tasks.get(key) ?? 0) + usd);
+    if (tasks.size > 20_000) tasks.delete(tasks.keys().next().value!);
+  }
 
   function takeToken(agentId: string, now: number): boolean {
     const th = bundle?.throttles[agentId];
@@ -115,19 +123,23 @@ export async function startGateway(opts: GatewayOpts): Promise<Gateway> {
     const t0 = hr(), now = Date.now();
     const ah = argsHash(req.args);
     const v = verifyToken(token ?? '', now);
-    let d: Decision;
+    let d: Decision, est = 0;
+    const task = `${req.agentId}:${req.taskId ?? ''}`;
     if (!v.ok) d = { allow: false, verdict: 'deny', code: 'UNAUTHENTICATED', ruleId: 'identity.invalid', reason: `Identity token rejected: ${v.reason}.` };
     else if (v.agentId !== req.agentId) d = { allow: false, verdict: 'deny', code: 'IDENTITY_MISMATCH', ruleId: 'identity.mismatch', reason: `Token belongs to '${v.agentId}', not '${req.agentId}'.` };
     else {
-      const task = `${req.agentId}:${req.taskId ?? ''}`;
+      est = bundle?.prices[req.tool] ?? 0;
       d = policy.evaluate({
-        agentId: req.agentId, tool: req.tool, model: req.model, args: req.args, bundle, bundleAgeMs: now - lastFresh, estCostUsd: bundle?.prices[req.tool] ?? 0,
+        agentId: req.agentId, tool: req.tool, model: req.model, args: req.args, bundle, bundleAgeMs: now - lastFresh, estCostUsd: est,
         spend: { hourUsd: spendOf(win.hour, req.agentId, 3_600_000, now), dayUsd: spendOf(win.day, req.agentId, 86_400_000, now), taskUsd: tasks.get(task) ?? 0 },
         takeToken: () => takeToken(req.agentId, now),
       });
     }
     let cost = 0, result: unknown, code = d.code, verdict = d.verdict, reason = d.reason, status = d.allow ? 200 : d.verdict === 'throttle' ? 429 : 403, toolMs = 0;
     if (d.allow) {
+      // Reserve the estimate before awaiting the tool, so concurrent calls see it; settled to the real cost (0 on error) below.
+      if (est) { addSpend(win.hour, req.agentId, 3_600_000, now, est); addSpend(win.day, req.agentId, 86_400_000, now, est); addTask(req, task, est); }
+      const hourW = win.hour.get(req.agentId), dayW = win.day.get(req.agentId);
       const a = hr();
       const out = await callTool(req.tool, req, mask(req.args));
       toolMs = hr() - a;
@@ -135,12 +147,11 @@ export async function startGateway(opts: GatewayOpts): Promise<Gateway> {
       else {
         result = mask(out.result?.result ?? out.result);
         cost = costOf(req.tool, bundle?.prices ?? PRICES, out.result);
-        if (cost) {
-          spendTotal += cost;
-          addSpend(win.hour, req.agentId, 3_600_000, now, cost); addSpend(win.day, req.agentId, 86_400_000, now, cost);
-          if (req.taskId) { const k = `${req.agentId}:${req.taskId}`; tasks.set(k, (tasks.get(k) ?? 0) + cost); if (tasks.size > 20_000) tasks.delete(tasks.keys().next().value!); }
-        }
+        spendTotal += cost;
       }
+      if (est) { hourW!.sum += cost - est; dayW!.sum += cost - est; }
+      else if (cost) { addSpend(win.hour, req.agentId, 3_600_000, now, cost); addSpend(win.day, req.agentId, 86_400_000, now, cost); }
+      if (cost !== est) addTask(req, task, cost - est);
     }
     const rec = receipts.append({ agentId: req.agentId, tool: req.tool, argsHash: ah, verdict, code, costUsd: cost }); receiptsTotal++;
     const latencyMs = hr() - t0 - toolMs;
@@ -163,10 +174,12 @@ export async function startGateway(opts: GatewayOpts): Promise<Gateway> {
 
   const r = createRouter();
   const bearer = (h: string | undefined) => (h ?? '').replace(/^Bearer\s+/i, '');
-  const valid = (b: any): b is ActRequest => b && typeof b.agentId === 'string' && typeof b.tool === 'string';
-  r.add('POST', '/v1/act', async c => { const b = await c.json(); if (!valid(b)) return fail(400, 'agentId and tool required'); const o = await forward(bearer(c.req.headers.authorization), { ...b, args: b.args ?? {} }); return { status: o.status, body: o.body }; });
+  // Names are copied into events and receipts, so they are capped: one huge value would exceed control's body limit and stall the event queue.
+  const name = (v: unknown) => typeof v === 'string' && v.length <= MAX_NAME;
+  const valid = (b: any): b is ActRequest => b && name(b.agentId) && name(b.tool) && [b.taskId, b.targetAgentId, b.model].every(v => v == null || name(v));
+  r.add('POST', '/v1/act', async c => { const b = await c.json(); if (!valid(b)) return fail(400, BAD_REQUEST); const o = await forward(bearer(c.req.headers.authorization), { ...b, args: b.args ?? {} }); return { status: o.status, body: o.body }; });
   const directEnabled = opts.directEnabled ?? process.env.RC_DIRECT_BASELINE === '1';
-  r.add('POST', '/v1/direct', async c => { if (!directEnabled) return fail(404, 'not found'); const b = await c.json(); if (!valid(b)) return fail(400, 'agentId and tool required'); const o = await direct({ ...b, args: b.args ?? {} }); return { status: o.status, body: o.body }; });
+  r.add('POST', '/v1/direct', async c => { if (!directEnabled) return fail(404, 'not found'); const b = await c.json(); if (!valid(b)) return fail(400, BAD_REQUEST); const o = await direct({ ...b, args: b.args ?? {} }); return { status: o.status, body: o.body }; });
   r.add('GET', '/healthz', () => ok({ ok: true, gatewayId: id, bundleVersion: bundle?.version ?? null, bundleAgeMs: Date.now() - lastFresh }));
   const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && req.url === '/metrics') {

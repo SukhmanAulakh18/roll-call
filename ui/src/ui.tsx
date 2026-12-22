@@ -83,8 +83,8 @@ export function CountUp({ value, format, duration = 0.9 }: { value: number; form
   return <>{format(shown)}</>;
 }
 
-export const Initials = ({ name, size = 28 }: { name: string; size?: number }) => (
-  <span className="initials" style={{ width: size, height: size, ['--ini' as string]: `${size * 0.46}px` }} title={`Owner ${ownerShort(name)}`}>{initials(name)}</span>
+export const Initials = ({ name, size = 28, title = `Owner ${ownerShort(name)}` }: { name: string; size?: number; title?: string }) => (
+  <span className="initials" style={{ width: size, height: size, ['--ini' as string]: `${size * 0.46}px` }} title={title}>{initials(name)}</span>
 );
 
 // ---------- incidents ----------

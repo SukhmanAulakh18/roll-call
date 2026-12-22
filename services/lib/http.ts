@@ -34,13 +34,16 @@ export function createRouter(extraHeaders: Record<string, string> = {}) {
     },
     /** returns false when no route matched */
     async handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
-      const url = new URL(req.url ?? '/', 'http://x');
+      let url: URL;
+      try { url = new URL(req.url ?? '/', 'http://x'); }
+      catch { send(res, 400, { error: 'malformed URL' }, extraHeaders); return true; }
       for (const r of routes) {
         if (r.method !== req.method) continue;
         const m = r.re.exec(url.pathname); if (!m) continue;
         const params: Record<string, string> = {};
-        r.keys.forEach((k, i) => { params[k] = decodeURIComponent(m[i + 1]); });
         try {
+          try { r.keys.forEach((k, i) => { params[k] = decodeURIComponent(m[i + 1]); }); }
+          catch { throw new HttpError(400, 'malformed URL'); }
           const out = await r.h({ req, res, params, query: url.searchParams, json: () => readJson(req) });
           if (out) send(res, out.status, out.body, extraHeaders);
         } catch (e) {

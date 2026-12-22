@@ -32,13 +32,16 @@ type AgentState = { evs: Ev[]; buckets: Map<number, number>; firstSec: number };
 
 const median = (a: number[]): number => { const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
+/** False when the gateway could not verify who called: agentId is then only the caller's claim, and must not be held against that agent. */
+export const attributed = (e: Pick<ActionEvent, 'code'>): boolean => e.code !== 'UNAUTHENTICATED' && e.code !== 'IDENTITY_MISMATCH';
+
 /** Pure and deterministic: same events + same `now` => same findings. Ungoverned (/v1/direct) events are not observed. */
 export function createDetector(cfg: Partial<DetectorConfig> = {}) {
   const c = { ...DEFAULTS, ...cfg };
   const agents = new Map<string, AgentState>();
 
   function observe(e: ActionEvent): void {
-    if (!e.governed) return;
+    if (!e.governed || !attributed(e)) return;
     let s = agents.get(e.agentId);
     const sec = Math.floor(e.ts / 1000);
     if (!s) { s = { evs: [], buckets: new Map(), firstSec: sec }; agents.set(e.agentId, s); }

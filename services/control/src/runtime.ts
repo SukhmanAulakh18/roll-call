@@ -18,6 +18,7 @@ export interface FleetControl {
 export function httpFleet(base: string): FleetControl {
   const call = async (path: string, body: unknown = {}) => {
     const r = await fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(3000) });
+    if (!r.ok) throw new Error(`fleet ${path} returned ${r.status}`); // a failed stop must not read as stopped
     return r.json() as Promise<any>;
   };
   return {

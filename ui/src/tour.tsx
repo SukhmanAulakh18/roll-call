@@ -13,6 +13,8 @@ const STEPS: Step[] = [
   { id: 'n', route: '#/control', target: 'map', secs: 7, title: 'Every number has a source', text: 'Press Verify on any number to see its field, its last run and the command that reproduces it. The map shows what each agent can touch, live.' },
   { id: 'd', route: '#/drill', target: 'race', secs: 12, title: 'Run the runaway drill', text: 'The same fault, with and without controls. Watch the ungoverned spend climb, then the governed run slow, page and stop.', enter: () => { void resetDrills().then(() => runDrill('runaway-loop', true)); }, ready: () => getState().drillRun?.phase === 'governed' || getState().drillRun?.phase === 'done' },
   { id: 'p', route: '#/drill', target: 'proof', secs: 7, title: 'Proof it is stopped', text: 'An independent probe replays a call as the stopped agent. A denial with a receipt id is the proof, not our word for it.', ready: hasProof },
+  { id: 'm', route: '#/money', target: 'dashboard', secs: 7, title: 'What it costs', text: 'Spend, tasks done and refused calls, counted from the stream.' },
+  { id: 'w', route: '#/workspace', target: 'workspace', secs: 7, title: 'One place per agent', text: 'Its purpose, owner, tools, limits and recent decisions.' },
   { id: 'a', route: '#/admission', target: 'try-deploy', secs: 7, title: 'Nothing unregistered runs', text: 'A workload with no registered agent label is refused at the gate, in plain English.', enter: () => setTimeout(() => dispatchEvent(new CustomEvent('rc:try-deploy')), 900) },
 ];
 

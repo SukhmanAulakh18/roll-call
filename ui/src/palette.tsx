@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Command } from 'cmdk';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Activity, Bot, Flame, Gauge, GraduationCap, History, Monitor, Moon, Presentation, OctagonX, Rocket, Repeat2, ShieldQuestion, Table2, Wallet } from 'lucide-react';
+import { Activity, Bot, Briefcase, Flame, Gauge, GraduationCap, History, Monitor, Moon, Presentation, OctagonX, Rocket, Repeat2, ShieldQuestion, Table2, Users, Wallet } from 'lucide-react';
 import { resetDrills, runDrill, useStore } from './store';
 import { setUi, useUi } from './ui-state';
 
@@ -34,6 +34,8 @@ export function Palette({ theme, setTheme }: { theme: 'dark' | 'light'; setTheme
                 <Command.Item onSelect={run(() => go('#/money'))}><Wallet size={16} aria-hidden />Spend and value</Command.Item>
                 <Command.Item onSelect={run(() => go('#/engineering'))}><Gauge size={16} aria-hidden />Engineering</Command.Item>
                 <Command.Item onSelect={run(() => go('#/registry'))}><Table2 size={16} aria-hidden />Registry</Command.Item>
+                <Command.Item onSelect={run(() => go('#/workspace'))}><Users size={16} aria-hidden />Agent workspace</Command.Item>
+                <Command.Item onSelect={run(() => go('#/business'))}><Briefcase size={16} aria-hidden />Business case</Command.Item>
                 <Command.Item onSelect={run(() => go('#/replay'))}><History size={16} aria-hidden />Open replay</Command.Item>
               </Command.Group>
               <Command.Group heading="Run a drill">

@@ -33,6 +33,19 @@ export interface ControlHandle {
 const MIME: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.map': 'application/json' };
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type,authorization', 'access-control-allow-methods': 'GET,POST,OPTIONS' };
 
+/** Fields the gateway, detector and release gates read without checking. A record lacking one would replace a working agent with a broken one. */
+function badFields(r: AgentRecord): string[] {
+  const strings = (a: unknown) => Array.isArray(a) && a.every(x => typeof x === 'string');
+  const ok: Record<string, boolean> = {
+    'scopes.tools': strings(r.scopes?.tools), 'scopes.data': strings(r.scopes?.data), models: strings(r.models),
+    'budgets.perHourUsd, perDayUsd and perTaskUsd': [r.budgets?.perHourUsd, r.budgets?.perDayUsd, r.budgets?.perTaskUsd].every(n => Number.isFinite(n) && n! >= 0),
+    lifecycleState: ['draft', 'shadow', 'canary', 'production', 'retired'].includes(r.lifecycleState),
+    riskRating: ['low', 'medium', 'high', 'critical'].includes(r.riskRating),
+    argLimits: r.argLimits === undefined || Array.isArray(r.argLimits),
+  };
+  return Object.keys(ok).filter(k => !ok[k]);
+}
+
 export async function startControl(opts: ControlOpts): Promise<ControlHandle> {
   const clock = opts.clock ?? Date.now;
   const seed: AgentRecord[] = opts.seedFile ? JSON.parse(readFileSync(opts.seedFile, 'utf8')) : FLEET;
@@ -66,8 +79,9 @@ export async function startControl(opts: ControlOpts): Promise<ControlHandle> {
   });
   r.add('POST', '/v1/agents', async c => {
     const rec = await c.json() as AgentRecord;
-    if (!rec?.id || !/^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/.test(rec.id)) return fail(422, 'id must be DNS-safe (lowercase letters, digits, dashes)', { code: 'BAD_ID' });
+    if (typeof rec?.id !== 'string' || !/^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/.test(rec.id)) return fail(422, 'id must be DNS-safe (lowercase letters, digits, dashes)', { code: 'BAD_ID' });
     const v = checkRecord(rec); if (!v.allowed) return { status: 422, body: v };
+    const bad = badFields(rec); if (bad.length) return { status: 422, body: { allowed: false, code: 'BAD_RECORD', reason: `Agent '${rec.id}' is missing or has invalid fields: ${bad.join(', ')}.` } };
     registry.upsert(rec); return { status: 201, body: rec };
   });
   r.add('POST', '/v1/identity/token', async c => {
@@ -82,7 +96,7 @@ export async function startControl(opts: ControlOpts): Promise<ControlHandle> {
     if (gw && Number.isFinite(v)) acks[gw] = { version: v, ts: clock() };
     return ok(releases.decorate(registry.bundle(clock(), opts.staleAfterMs ?? 2000)));
   });
-  r.add('POST', '/v1/events', async c => { const b = await c.json(); if (!Array.isArray(b.events)) return fail(400, 'events[] required'); engine.ingest(b.events); return ok({ accepted: b.events.length }); });
+  r.add('POST', '/v1/events', async c => { const b = await c.json(); if (!Array.isArray(b?.events)) return fail(400, 'events[] required'); return ok({ accepted: engine.ingest(b.events) }); });
   r.add('GET', '/v1/stream', async c => {
     c.res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', ...CORS });
     c.res.write(': roll-call stream\n\n');
@@ -144,7 +158,9 @@ export async function startControl(opts: ControlOpts): Promise<ControlHandle> {
     if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
     if (await r.handle(req, res)) return;
     if (opts.uiDir && req.method === 'GET' && !req.url?.startsWith('/v1/')) {
-      const p = normalize(decodeURIComponent((req.url ?? '/').split('?')[0])).replace(/^(\.\.[/\\])+/, '');
+      let path: string;
+      try { path = decodeURIComponent((req.url ?? '/').split('?')[0]); } catch { return send(res, 400, { error: 'malformed URL' }, CORS); }
+      const p = normalize(path).replace(/^(\.\.[/\\])+/, '');
       let f = join(opts.uiDir, p === '/' ? 'index.html' : p);
       if (!f.startsWith(opts.uiDir) || !existsSync(f) || statSync(f).isDirectory()) f = join(opts.uiDir, 'index.html');
       if (existsSync(f)) { res.writeHead(200, { 'content-type': MIME[extname(f)] ?? 'application/octet-stream' }); return res.end(readFileSync(f)); }
@@ -156,7 +172,7 @@ export async function startControl(opts: ControlOpts): Promise<ControlHandle> {
   const tickMs = opts.tickMs ?? 250;
   const timers: NodeJS.Timeout[] = [];
   if (tickMs > 0) timers.push(setInterval(() => { try { engine.tick(); releases.tick(); } catch (e) { console.error('engine tick failed', e); } }, tickMs));
-  timers.push(setInterval(async () => { if (clients.size) publish({ type: 'fleet', data: await engine.summary() }); }, 1000));
+  timers.push(setInterval(async () => { try { if (clients.size) publish({ type: 'fleet', data: await engine.summary() }); } catch (e) { console.error('fleet summary failed', e); } }, 1000));
   let closed = false;
   return {
     url, registry, engine, releases, reset,

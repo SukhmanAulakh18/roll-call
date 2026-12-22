@@ -166,7 +166,7 @@ What Roll Call adds: **the control loop and the proof.** Detection, graded respo
 
 ## Quickstart
 
-Requires Node 22 (the backend runs TypeScript directly, with no build step). Docker is optional.
+Requires Node 22.18 or newer (the backend runs TypeScript directly, with no build step). Docker is optional.
 
 ```bash
 npm ci                 # dev tooling only: TypeScript, Node types, qrcode
@@ -205,6 +205,11 @@ To run the containers instead: `make compose-up`, then `make compose-down` to st
 | `make kind-up` | kind cluster with the AgentRecord CRD and admission webhook (see ADR-013 for what was exercised) |
 | `make admission-demo` | Try to run an unregistered agent in kind (see ADR-013) |
 | `make print` | A5 leave-behind (`print/leave-behind.pdf`, `.png`) and `print/pitch-numbers.md`, all from impact.json |
+| `make external-demo` | A genuine external agent in its own OS process is throttled, paged and killed; every retry is denied. Writes the `external` section of impact.json and `replay/external-events.json` |
+| `make containment` | Harder containment tests (concurrency, replay, bypass, in-flight, restart, argument tampering, false positives). Writes the `containment` section of impact.json and the measured table in `docs/containment.md` |
+| `make a11y` | axe-core on every UI route, real and fixture data, both themes. Needs `make demo` running on port 7100 and Playwright on `NODE_PATH` |
+| `make video` | Records the demo flow to `docs/media/roll-call-demo.mp4`. Needs `make demo` running and Playwright on `NODE_PATH` |
+| `make tour` | Records a walkthrough of the live app to `docs/media/roll-call-tour.mp4`. Needs `make demo` running and Playwright on `NODE_PATH` |
 | `make clean` | Remove `data` and `ui/dist` |
 
 The API is in `contracts/modules.md`. `make kind-up` and `make admission-demo` ran once against a real kube-apiserver: the CRD and the label check (ValidatingAdmissionPolicy) were exercised; the record-lookup webhook was not (ADR-013).

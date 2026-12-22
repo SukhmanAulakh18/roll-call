@@ -12,7 +12,7 @@ export type Source = 'live' | 'fixture' | 'replay' | 'recorded';
 /** Static GitHub Pages build: no backend exists, everything is driven by the recorded run. */
 export const REPLAY_ONLY = import.meta.env.VITE_REPLAY_ONLY === '1';
 export const NEEDS_LIVE = 'Live in `make demo`: this needs the running backend, which the static site does not have.';
-export interface Totals { cost: Record<string, number>; costTool: Record<string, number>; callsTool: Record<string, number>; tasks: Record<string, number>; first: number | null; last: number | null }
+export interface Totals { cost: Record<string, number>; costTool: Record<string, number>; callsTool: Record<string, number>; tasks: Record<string, number>; /** keyed `${agentId}>${tool}` */ calls: Record<string, number>; denied: Record<string, number>; first: number | null; last: number | null }
 export interface DrillRun { name: string; ab: boolean; phase: 'ungoverned' | 'governed' | 'done' | 'error'; starts: { ungoverned?: number; governed?: number }; results: DrillResult[]; error?: string }
 export interface S {
   source: Source; impact: Impact | null; impactErr: boolean; agents: AgentRecord[]; fleet: FleetSummary | null;
@@ -23,7 +23,7 @@ export interface S {
   replay: { status: 'loading' | 'playing' | 'paused' | 'done' | 'empty'; pos: number; speed: number; marks: { pos: number; stage: string; agentId: string }[]; startTs: number; spanMs: number };
 }
 
-const emptyTotals = (): Totals => ({ cost: {}, costTool: {}, callsTool: {}, tasks: {}, first: null, last: null });
+const emptyTotals = (): Totals => ({ cost: {}, costTool: {}, callsTool: {}, tasks: {}, calls: {}, denied: {}, first: null, last: null });
 const initial = (source: Source): S => ({
   source, impact: null, impactErr: false, agents: [], fleet: null, actions: [], incidents: [], admissions: [], totals: emptyTotals(), spendHist: {}, fleetHist: [],
   connected: false, updatedAt: null, drillRun: null, beat: {}, replay: { status: 'loading', pos: 0, speed: 4, marks: [], startTs: 0, spanMs: 0 },
@@ -56,11 +56,14 @@ function flush() {
         const a = m.data; beat[a.agentId] = nowT;
         actions = actions.length >= 4000 ? [...actions.slice(-3000), a] : [...actions, a];
         if (a.governed) {
-          if (totals === s.totals) totals = { ...totals, cost: { ...totals.cost }, costTool: { ...totals.costTool }, callsTool: { ...totals.callsTool }, tasks: { ...totals.tasks } };
+          if (totals === s.totals) totals = { ...totals, cost: { ...totals.cost }, costTool: { ...totals.costTool }, callsTool: { ...totals.callsTool }, tasks: { ...totals.tasks }, calls: { ...totals.calls }, denied: { ...totals.denied } };
           totals.cost[a.agentId] = (totals.cost[a.agentId] ?? 0) + a.costUsd;
           totals.costTool[a.tool] = (totals.costTool[a.tool] ?? 0) + a.costUsd;
           totals.callsTool[a.tool] = (totals.callsTool[a.tool] ?? 0) + 1;
           if (a.verdict === 'allow' && !/^(llm|agent)\./.test(a.tool)) totals.tasks[a.agentId] = (totals.tasks[a.agentId] ?? 0) + 1;
+          const key = `${a.agentId}>${a.tool}`;
+          totals.calls[key] = (totals.calls[key] ?? 0) + 1;
+          if (a.verdict === 'deny') totals.denied[key] = (totals.denied[key] ?? 0) + 1;
           totals.first = Math.min(totals.first ?? a.ts, a.ts); totals.last = Math.max(totals.last ?? a.ts, a.ts);
         }
       } else if (m.type === 'incident') {

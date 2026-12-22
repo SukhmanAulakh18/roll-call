@@ -4,7 +4,7 @@ Thanks for helping. Roll Call is a reference implementation of agent governance,
 
 ## Set up
 
-You need Node 22 or newer. Docker is optional.
+You need Node 22.18 or newer (`package.json` engines). Docker is optional.
 
 ```bash
 npm ci
@@ -16,7 +16,7 @@ make demo      # builds the UI and serves the stack on http://localhost:7100
 
 1. Branch from `main`.
 2. Keep changes small and focused. Several small pull requests beat one large one.
-3. Run the checks below before pushing. CI runs the same ones.
+3. Run the checks below before pushing. CI runs all of them except `make verify`, which you run locally when a number, brief or contract changes.
 4. Open a pull request that says what changed and why.
 
 ## Checks
@@ -26,8 +26,8 @@ make demo      # builds the UI and serves the stack on http://localhost:7100
 | Type check the backend | `make typecheck` |
 | Unit tests | `make test` |
 | Definition-of-Done acceptance tests | `make acceptance` |
-| UI type check, lint and build | `cd ui && npm run build` |
-| Numbers, chains, schema and forbidden strings | `make verify` |
+| UI type check, lint and build | `cd ui && npm run typecheck && npm run lint && npm run build` |
+| Numbers, chains, schema and forbidden strings (local only; CI does not run it) | `make verify` |
 
 ## Rules this repo holds itself to
 
@@ -39,7 +39,15 @@ make demo      # builds the UI and serves the stack on http://localhost:7100
 
 ## Screenshots
 
-`make screenshots` re-captures the README images from a running stack. Commit the PNGs in `docs/assets/screenshots/` with the UI change that moved them.
+`make screenshots` re-captures the README images from a running stack. Before you run it:
+
+- Start `make demo` so the stack and UI answer on http://127.0.0.1:7100/ (the default base URL in `scripts/screenshots.cjs`).
+- It needs Playwright. The script tries `require('playwright')` first, then `ui/node_modules/playwright-core`, which is present only after `cd ui && npm ci` and is not declared in `ui/package.json`. The Makefile target sets no `NODE_PATH`.
+- It needs a Chromium: Playwright's own, or one named by the `CHROME_PATH` environment variable.
+
+It writes 14 PNGs (seven pages, light and dark) to `docs/assets/screenshots/`. Commit them with the UI change that moved them.
+
+`make readme` needs only Node and the committed `impact.json`. It rewrites the README numbers table between its markers and changes nothing else.
 
 ## Reporting problems
 

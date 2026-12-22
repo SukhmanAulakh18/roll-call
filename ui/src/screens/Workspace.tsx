@@ -1,9 +1,9 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, Octagon } from 'lucide-react';
 import type { AgentRecord } from '../../../contracts/types';
 import { useStore } from '../store';
 import { openReceipt, setUi } from '../ui-state';
-import { Initials, NotMeasured, Sparkline, StateIcon, StateMark, VerdictChip, clock, ownerShort, usd, type AgentState } from '../ui';
+import { Initials, NotMeasured, Sparkline, StateIcon, StateMark, VerdictChip, clock, ownerShort, stateLabel, usd, type AgentState } from '../ui';
 import { computeStats } from '../graph';
 
 const toolGroup = (t: string) => t.split('.')[0];
@@ -28,42 +28,58 @@ export function Workspace({ id }: { id?: string }) {
   const hist = useStore((s) => s.spendHist);
   const actions = useStore((s) => s.actions);
   const totals = useStore((s) => s.totals);
+  const source = useStore((s) => s.source);
+  const updatedAt = useStore((s) => s.updatedAt);
   const teams = useMemo(() => {
     const m = new Map<string, AgentRecord[]>();
     for (const a of agents) m.set(a.owner.team, [...(m.get(a.owner.team) ?? []), a]);
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }, [agents]);
-  const a = agents.find((x) => x.id === id) ?? agents[0];
+  const a = id ? agents.find((x) => x.id === id) : agents[0];
+  // on a phone the agent list sits above the detail, so bring the detail into view after a pick (not on first load)
+  const main = useRef<HTMLElement>(null);
+  const prevId = useRef(id);
+  useEffect(() => {
+    if (prevId.current !== id && matchMedia('(max-width: 720px)').matches) main.current?.scrollIntoView();
+    prevId.current = id;
+  }, [id]);
   const go = (x: string) => { location.hash = `#/workspace/${encodeURIComponent(x)}`; };
 
-  if (!agents.length) return <div className="workspace"><header className="page-h"><div><h1>Agent workspace</h1></div></header><p className="empty">No records loaded. Start the stack with <code className="measured">make stack</code>, or add <code className="measured">?fixture=1</code> to the address.</p></div>;
-  if (!a) return null;
+  if (!agents.length) return <div className="workspace"><header className="page-h"><div><h1>Agent workspace</h1></div></header><p className="empty" role="status">{!updatedAt ? 'Loading records' : source === 'recorded' ? 'The recorded records did not load.' : <>No records loaded. Start the stack with <code className="measured">make stack</code>, or add <code className="measured">?fixture=1</code> to the address.</>}</p></div>;
+
+  const nav = (
+    <aside className="ws-nav" aria-label="Agents by team">
+      {teams.map(([team, list]) => (
+        <div key={team} className="ws-team">
+          <h2 className="ws-team-h">{team}</h2>
+          <ul>{list.map((x) => {
+            const s = (states?.[x.id] ?? 'unknown') as AgentState;
+            return (
+              <li key={x.id}><a href={`#/workspace/${encodeURIComponent(x.id)}`} title={stateLabel(s)} aria-current={x.id === a?.id ? 'page' : undefined} onClick={(e) => { e.preventDefault(); go(x.id); }}>
+                <StateIcon state={s} /><span>{x.name}</span><span className="visually-hidden">, {stateLabel(s)}</span></a></li>);
+          })}</ul>
+        </div>))}
+    </aside>
+  );
+  if (!a) return <div className="workspace">{nav}<section className="ws-main" ref={main} aria-label="Agent not found"><h1>Agent not found</h1><p className="empty">No agent called <code className="measured">{id}</code>. Pick one from the list.</p></section></div>;
 
   const state = (states?.[a.id] ?? 'unknown') as AgentState;
   const mine = actions.filter((x) => x.agentId === a.id);
   const recent = mine.slice(-8).reverse();
   const stats = computeStats(actions, [a], Date.now());
   const rate = (t: string) => stats.rate.get(`${a.id}>${t}`) ?? 0;
-  const calls = (t: string) => mine.filter((x) => x.tool === t).length;
-  const denied = (t: string) => mine.filter((x) => x.tool === t && x.verdict !== 'allow').length;
+  const calls = (t: string) => totals.calls[`${a.id}>${t}`] ?? 0;
+  const denied = (t: string) => totals.denied[`${a.id}>${t}`] ?? 0;
   const groups = [...new Set(a.scopes.tools.map(toolGroup))];
   const cost = totals.cost[a.id] ?? 0;
 
   return (
     <div className="workspace">
-      <aside className="ws-nav" aria-label="Agents by team">
-        {teams.map(([team, list]) => (
-          <div key={team} className="ws-team">
-            <h2 className="ws-team-h">{team}</h2>
-            <ul>{list.map((x) => (
-              <li key={x.id}><a href={`#/workspace/${encodeURIComponent(x.id)}`} aria-current={x.id === a.id ? 'page' : undefined} onClick={(e) => { e.preventDefault(); go(x.id); }}>
-                <StateIcon state={(states?.[x.id] ?? 'unknown') as AgentState} /><span>{x.name}</span></a></li>))}</ul>
-          </div>))}
-      </aside>
+      {nav}
 
-      <section className="ws-main" aria-label={`${a.name} overview`}>
+      <section className="ws-main" ref={main} data-tour="workspace" aria-label={`${a.name} overview`}>
         <div className="ws-id">
-          <Initials name={a.name} size={56} />
+          <Initials name={a.name} size={56} title={a.name} />
           <div><h1>{a.name}</h1><p className="measured muted">{a.id} · v{a.version}</p></div>
         </div>
         <p className="ws-purpose">{a.purpose}</p>
